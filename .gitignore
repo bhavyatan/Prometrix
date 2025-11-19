@@ -9,15 +9,9 @@ __pycache__/
 
 # Virtual environments
 myenv/
-**/myenv/
 backend/myenv/
 venv/
-.env
-__pycache__/
-
-venv/
 env/
-myenv/
 .venv/
 ENV/
 
@@ -26,14 +20,14 @@ build/
 dist/
 *.egg-info/
 
-# Local environment variables
-.env
-*.env
-
 # SQLite / DB files
 *.db
 *.sqlite3
 
+# Environment files
+.env
+*.env
+backend/.env
 
 # ======================
 # FRONTEND / WEB
@@ -61,7 +55,7 @@ temp/
 # Windows
 Thumbs.db
 
-# VS Code settings
+# VS Code
 .vscode/
 *.code-workspace
 
