@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>AI SEO Workflow Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js (optional for future charts) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        .scroll-soft {
+            scroll-behavior: smooth;
+        }
+
+        .mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        }
+
+        .card {
+            @apply bg-white/5 border border-white/10 rounded-2xl p-4 shadow;
+        }
+
+        .section-title {
+            @apply text-xl font-semibold text-white;
+        }
+
+        .pill {
+            @apply text-xs px-2 py-1 rounded-full bg-white/10 border border-white/10;
+        }
+
+        .klabel {
+            @apply text-xs font-medium text-white/70;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-900 text-white scroll-soft">
+    <div class="max-w-7xl mx-auto py-8 px-4 space-y-8">
+
+        <!-- Header -->
+        <header class="flex items-center justify-between">
+            <div>
+                <h1 class="text-3xl font-bold">AI SEO Workflow</h1>
+                <p class="text-slate-300">Keyword Intelligence → Editorial Calendar → Articles (end-to-end)</p>
+            </div>
+            <div class="flex gap-3">
+                <a href="#results" class="pill">Results</a>
+                <a href="#logs" class="pill">Logs</a>
+                <a href="#raw" class="pill">Raw JSON</a>
+            </div>
+        </header>
+
+        <!-- Controls -->
+        <section class="grid md:grid-cols-2 gap-6">
+            <!-- Left: Parameters -->
+            <div class="card">
+                <h2 class="section-title mb-4">Start a New Run</h2>
+
+                <div class="space-y-3">
+                    <label class="block">
+                        <span class="klabel">Keywords (comma or space separated):</span>
+                        <input id="kwInput"
+                            class="mt-1 w-full rounded-xl bg-white/5 border border-white/10 p-3 outline-none"
+                            placeholder="e.g. ai hiring, HR roles, hiring in field of ml" />
+                    </label>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <label class="block">
+                            <span class="klabel">Frequency</span>
+                            <select id="prefFrequency"
+                                class="mt-1 w-full rounded-xl bg-white/5 border border-white/10 p-2">
+                                <option value="weekly">weekly</option>
+                                <option value="daily">daily</option>
+                                <option value="monthly">monthly</option>
+                            </select>
+                        </label>
+                        <label class="block">
+                            <span class="klabel">Business Focus</span>
+                            <select id="prefFocus" class="mt-1 w-full rounded-xl bg-white/5 border border-white/10 p-2">
+                                <option value="traffic">traffic</option>
+                                <option value="authority">authority</option>
+                                <option value="product">product</option>
+                            </select>
+                        </label>
+                        <label class="block">
+                            <span class="klabel">Time Horizon (days)</span>
+                            <input id="prefHorizon" type="number" value="30" min="1"
+                                class="mt-1 w-full rounded-xl bg-white/5 border border-white/10 p-2">
+                        </label>
+                    </div>
+
+                    <!-- Drag & Drop -->
+                    <div id="dropZone"
+                        class="mt-2 rounded-2xl border-2 border-dashed border-white/20 p-6 text-center hover:border-white/40 transition">
+                        <p class="text-slate-300">Drop a CSV/XLSX/XLS here (optional), or click to select</p>
+                        <input id="fileInput" type="file" class="hidden" accept=".csv,.xlsx,.xls" />
+                        <div id="fileBadge" class="mt-3 hidden">
+                            <span class="pill" id="fileNamePill"></span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 pt-2">
+                        <button id="startBtn"
+                            class="rounded-xl bg-indigo-500 hover:bg-indigo-600 px-4 py-2 font-semibold">Start
+                            Workflow</button>
+                        <button id="stopBtn" class="rounded-xl bg-rose-500/40 hover:bg-rose-500/60 px-4 py-2"
+                            disabled>Stop</button>
+                    </div>
+
+                    <!-- Backend Base URL -->
+                    <div class="pt-2">
+                        <span class="klabel">Backend URL</span>
+                        <input id="baseUrl" class="mt-1 w-full rounded-xl bg-white/5 border border-white/10 p-2"
+                            value="http://127.0.0.1:5000" />
+                        <p class="text-xs text-slate-400 mt-1">Change this if your Flask app runs on another host/port.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Progress -->
+            <div class="card">
+                <h2 class="section-title mb-4">Progress</h2>
+                <div class="space-y-3">
+                    <div class="w-full bg-white/5 rounded-full h-4 overflow-hidden">
+                        <div id="progressBar" class="h-4 bg-indigo-500" style="width:0%"></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="klabel">Session:</span>
+                        <span id="sessionId" class="mono text-sm text-slate-200">—</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="klabel">Status:</span>
+                        <span id="statusText" class="text-slate-200">idle</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="klabel">Error:</span>
+                        <span id="errorText" class="text-rose-300">—</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Results -->
+        <section id="results" class="space-y-6">
+            <h2 class="text-2xl font-bold">Results</h2>
+
+            <div class="grid md:grid-cols-2 gap-6">
+
+                <div class="card">
+                    <h3 class="section-title">1) Keywords (raw)</h3>
+                    <div id="keywordsBox" class="mt-3 text-sm text-slate-200"></div>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">2) Enriched Keywords</h3>
+                    <div id="enrichedBox" class="mt-3 overflow-auto max-h-72 text-sm"></div>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">3) Keyword Clusters</h3>
+                    <div id="clustersBox" class="mt-3 overflow-auto max-h-72 text-sm"></div>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">4) User Preferences</h3>
+                    <div id="prefsBox" class="mt-3 text-sm"></div>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">5) Scored Topics</h3>
+                    <div id="topicsBox" class="mt-3 overflow-auto max-h-72 text-sm"></div>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">6) Content Plan</h3>
+                    <div id="planBox" class="mt-3 space-y-2"></div>
+                </div>
+
+                <div class="card md:col-span-2">
+                    <h3 class="section-title">7) Content Briefs</h3>
+                    <div id="briefsBox" class="mt-3 overflow-auto max-h-80 text-sm"></div>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">8) Current Brief</h3>
+                    <div id="currentBriefBox" class="mt-3 text-sm"></div>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">9) SERP Analysis</h3>
+                    <div id="serpBox" class="mt-3 overflow-auto max-h-72 text-sm"></div>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">10) Entities & Semantics</h3>
+                    <div id="entitiesBox" class="mt-3 overflow-auto max-h-72 text-sm"></div>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">11) Article Blueprint</h3>
+                    <div id="blueprintBox" class="mt-3 overflow-auto max-h-72 text-sm"></div>
+                </div>
+
+                <div class="card md:col-span-2">
+                    <h3 class="section-title">12) Written Article (Markdown)</h3>
+                    <pre id="articleBox"
+                        class="mt-3 bg-black/40 rounded-xl p-4 mono overflow-auto max-h-96 text-xs"></pre>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">13) Verification Results</h3>
+                    <div id="verifyBox" class="mt-3 overflow-auto max-h-72 text-sm"></div>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">14) Media Plan</h3>
+                    <div id="mediaBox" class="mt-3 overflow-auto max-h-72 text-sm"></div>
+                </div>
+
+                <div class="card md:col-span-2">
+                    <h3 class="section-title">15) Final Article (composed)</h3>
+                    <pre id="finalBox"
+                        class="mt-3 bg-black/40 rounded-xl p-4 mono overflow-auto max-h-96 text-xs"></pre>
+                </div>
+
+                <div class="card md:col-span-2">
+                    <h3 class="section-title">Completed Articles</h3>
+                    <div id="completedBox" class="mt-3 space-y-3"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Logs -->
+        <section id="logs" class="card">
+            <h3 class="section-title">Live Logs</h3>
+            <pre id="logBox" class="mt-3 bg-black/40 rounded-xl p-4 mono overflow-auto max-h-80 text-xs"></pre>
+        </section>
+
+        <!-- Raw -->
+        <section id="raw" class="card">
+            <h3 class="section-title">Raw last_state JSON</h3>
+            <pre id="rawBox" class="mt-3 bg-black/40 rounded-xl p-4 mono overflow-auto max-h-96 text-xs"></pre>
+        </section>
+
+    </div>
+
+    <script>
+        // -------- Config & State --------
+        let POLL_INTERVAL_MS = 1500;
+        let pollTimer = null;
+        let currentSessionId = null;
+        let latestResult = null;
+
+        const $ = (id) => document.getElementById(id);
+        const BASE = () => $('baseUrl').value.trim().replace(/\/$/, '');
+
+        function log(msg) {
+            const box = $('logBox');
+            const now = new Date().toLocaleTimeString();
+            box.textContent += `[${now}] ${msg}\n`;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function setProgress(p) {
+            $('progressBar').style.width = `${Math.round(p * 100)}%`;
+        }
+
+        function setStatus(status, error = null) {
+            $('statusText').textContent = status || '—';
+            $('errorText').textContent = error ? String(error) : '—';
+        }
+
+        // -------- Render Helpers --------
+        function renderArray(boxId, arr) {
+            const box = $(boxId);
+            if (!arr || !arr.length) { box.innerHTML = '<p class="text-slate-400">—</p>'; return; }
+            box.innerHTML = `<ul class="list-disc pl-5 space-y-1">${arr.map(x => `<li>${escapeHTML(String(x))}</li>`).join('')}</ul>`;
+        }
+
+        function renderKV(boxId, obj) {
+            const box = $(boxId);
+            if (!obj || typeof obj !== 'object') { box.innerHTML = '<p class="text-slate-400">—</p>'; return; }
+            box.innerHTML = `
+        <div class="grid grid-cols-2 gap-2">
+          ${Object.entries(obj).map(([k, v]) => `
+            <div class="bg-white/5 rounded-lg p-2">
+              <div class="klabel mb-1">${escapeHTML(k)}</div>
+              <div class="text-slate-200 text-sm">${escapeHTML(typeof v === 'object' ? JSON.stringify(v) : String(v))}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+        }
+
+        function renderTable(boxId, rows, columns) {
+            const box = $(boxId);
+            if (!rows || !rows.length) { box.innerHTML = '<p class="text-slate-400">—</p>'; return; }
+            box.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead class="text-slate-300">
+              <tr>${columns.map(c => `<th class="text-left px-2 py-1">${escapeHTML(c)}</th>`).join('')}</tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr class="border-t border-white/10">
+                  ${columns.map(c => `<td class="px-2 py-1">${escapeHTML(r[c] ?? '')}</td>`).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+        }
+
+        function renderSERP(boxId, serp) {
+            const box = $(boxId);
+            if (!serp || typeof serp !== 'object') { box.innerHTML = '<p class="text-slate-400">—</p>'; return; }
+            const top = serp.top_results || [];
+            const paa = serp.people_also_ask || [];
+            const related = serp.related_searches || [];
+            box.innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <div class="klabel mb-1">Top Results</div>
+            ${top.length ? `<ul class="space-y-2">${top.map(r => `
+              <li class="border border-white/10 rounded-lg p-2">
+                <div class="font-medium">${escapeHTML(r.title || '')}</div>
+                <div class="text-xs text-sky-300 break-all">${escapeHTML(r.link || '')}</div>
+                <div class="text-xs text-slate-300 mt-1">${escapeHTML(r.snippet || '')}</div>
+              </li>`).join('')}</ul>` : '<p class="text-slate-400">—</p>'}
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <div class="klabel mb-1">People Also Ask</div>
+              ${paa.length ? `<ul class="list-disc pl-5">${paa.map(q => `<li>${escapeHTML(q.question || q)}</li>`).join('')}</ul>` : '<p class="text-slate-400">—</p>'}
+            </div>
+            <div>
+              <div class="klabel mb-1">Related Searches</div>
+              ${related.length ? `<ul class="list-disc pl-5">${related.map(q => `<li>${escapeHTML(q.query || q)}</li>`).join('')}</ul>` : '<p class="text-slate-400">—</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+        }
+
+        function renderMedia(boxId, plan) {
+            const box = $(boxId);
+            if (!plan || typeof plan !== 'object') { box.innerHTML = '<p class="text-slate-400">—</p>'; return; }
+            const yq = plan.youtube_queries || [];
+            const vids = plan.youtube_videos || [];
+            const imgs = plan.generated_images || [];
+            const faqs = plan.faq_questions || [];
+
+            box.innerHTML = `
+        <div class="space-y-4">
+          <div>
+            <div class="klabel mb-1">YouTube Queries</div>
+            ${yq.length ? `<ul class="list-disc pl-5">${yq.map(s => `<li>${escapeHTML(s)}</li>`).join('')}</ul>` : '<p class="text-slate-400">—</p>'}
+          </div>
+          <div>
+            <div class="klabel mb-1">YouTube Videos</div>
+            ${vids.length ? `<ul class="space-y-2">${vids.map(v => `
+              <li class="border border-white/10 rounded-lg p-2">
+                <div class="font-medium">${escapeHTML(v.title || '')}</div>
+                <div class="text-xs text-sky-300 break-all">${escapeHTML(v.embed_url || '')}</div>
+                <div class="text-xs text-slate-300 mt-1">${escapeHTML(v.description || '')}</div>
+              </li>`).join('')}</ul>` : '<p class="text-slate-400">—</p>'}
+          </div>
+          <div>
+            <div class="klabel mb-1">Images</div>
+            ${imgs.length ? `<div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+              ${imgs.map(im => `
+                <figure class="bg-white/5 rounded-lg overflow-hidden">
+                  <img src="${escapeAttr(im.url || '')}" alt="${escapeAttr(im.prompt || '')}" class="w-full h-32 object-cover">
+                  <figcaption class="text-xs p-2">${escapeHTML(im.prompt || '')}</figcaption>
+                </figure>`).join('')}
+            </div>` : '<p class="text-slate-400">—</p>'}
+          </div>
+          <div>
+            <div class="klabel mb-1">Media Placement</div>
+            <pre class="bg-black/40 rounded-lg p-2 mono text-xs">${escapeHTML(JSON.stringify(plan.media_placement || {}, null, 2))}</pre>
+          </div>
+          <div>
+            <div class="klabel mb-1">Plan FAQs</div>
+            ${faqs.length ? `<ul class="list-disc pl-5">${faqs.map(f => `<li><b>${escapeHTML(f.question || '')}</b><br><span class="text-slate-300">${escapeHTML(f.answer || '')}</span></li>`).join('')}</ul>` : '<p class="text-slate-400">—</p>'}
+          </div>
+        </div>
+      `;
+        }
+
+        function renderCompleted(boxId, articles, sessionId) {
+            const box = $(boxId);
+            if (!articles || !articles.length) { box.innerHTML = '<p class="text-slate-400">—</p>'; return; }
+            box.innerHTML = articles.map((a, idx) => {
+                const brief = a.brief || {};
+                const score = a.verification_score ?? '—';
+                const slug = brief.suggested_slug || `article_${idx + 1}`;
+                const dl = `${BASE()}/api/download/${encodeURIComponent(sessionId)}/${idx}`;
+                return `
+          <div class="border border-white/10 rounded-xl p-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-semibold">${escapeHTML(brief.topic || `Article ${idx + 1}`)}</div>
+                <div class="text-xs text-slate-400">slug: ${escapeHTML(slug)}</div>
+              </div>
+              <a href="${dl}" class="rounded-lg bg-emerald-500 hover:bg-emerald-600 px-3 py-1 text-sm" download>Download</a>
+            </div>
+            <div class="text-xs mt-2">Verification Score: <span class="font-semibold">${escapeHTML(String(score))}</span></div>
+          </div>
+        `;
+            }).join('');
+        }
+
+        function escapeHTML(s) {
+            return String(s)
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+        function escapeAttr(s) {
+            return escapeHTML(s).replaceAll('"', '&quot;');
+        }
+
+        // -------- Backend Wiring --------
+        async function startWorkflow() {
+            const base = BASE();
+            const keywords = $('kwInput').value.trim();
+            const prefs = {
+                frequency: $('prefFrequency').value,
+                business_focus: $('prefFocus').value,
+                time_horizon: Number($('prefHorizon').value || 30)
+            };
+
+            setProgress(0);
+            setStatus('starting…');
+            $('sessionId').textContent = '—';
+            $('startBtn').disabled = true;
+            $('stopBtn').disabled = false;
+            log('Submitting /api/start-workflow…');
+
+            const f = $('fileInput').files?.[0];
+
+            try {
+                let resp;
+                if (f) {
+                    const form = new FormData();
+                    form.append('file', f);
+                    form.append('keywords', keywords);
+                    form.append('preferences', JSON.stringify(prefs));
+                    resp = await fetch(`${base}/api/start-workflow`, { method: 'POST', body: form });
+                } else {
+                    resp = await fetch(`${base}/api/start-workflow`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ keywords, preferences: prefs })
+                    });
+                }
+                if (!resp.ok) throw new Error(`start-workflow failed: ${resp.status}`);
+                const data = await resp.json();
+                currentSessionId = data.session_id;
+                $('sessionId').textContent = currentSessionId || '—';
+                log(`Session started: ${currentSessionId}`);
+                pollStatus(); // kick off polling
+            } catch (e) {
+                console.error(e);
+                setStatus('error', e.message);
+                log(`ERROR: ${e.message}`);
+                $('startBtn').disabled = false;
+                $('stopBtn').disabled = true;
+            }
+        }
+
+        async function pollStatus() {
+            clearInterval(pollTimer);
+            const base = BASE();
+            if (!currentSessionId) return;
+
+            async function tick() {
+                try {
+                    const resp = await fetch(`${base}/api/status/${encodeURIComponent(currentSessionId)}`);
+                    if (!resp.ok) throw new Error(`status failed: ${resp.status}`);
+                    const s = await resp.json();
+                    setProgress(s.progress ?? 0);
+                    setStatus(s.status, s.error);
+                    if (s.error) log(`Status error: ${s.error}`);
+                    if (s.status === 'completed' || s.status === 'error') {
+                        clearInterval(pollTimer);
+                        await fetchResult();
+                        $('startBtn').disabled = false;
+                        $('stopBtn').disabled = true;
+                    }
+                } catch (e) {
+                    console.error(e);
+                    log(`ERROR (status): ${e.message}`);
+                }
+            }
+            await tick();
+            pollTimer = setInterval(tick, POLL_INTERVAL_MS);
+        }
+
+        async function fetchResult() {
+            const base = BASE();
+            if (!currentSessionId) return;
+            log('Fetching final result…');
+            try {
+                const resp = await fetch(`${base}/api/result/${encodeURIComponent(currentSessionId)}`);
+                if (!resp.ok) throw new Error(`result failed: ${resp.status}`);
+                const data = await resp.json();
+                latestResult = data;
+                renderAll(data);
+                log('Result rendered.');
+            } catch (e) {
+                console.error(e);
+                log(`ERROR (result): ${e.message}`);
+            }
+        }
+
+        function renderAll(result) {
+            const L = (k, d = []) => result?.last_state?.[k] ?? d;
+
+            // 1) Keywords
+            renderArray('keywordsBox', L('keywords', []));
+
+            // 2) Enriched
+            const enriched = L('enriched_keywords', []);
+            renderTable('enrichedBox', enriched, ['keyword', 'volume', 'competition', 'source']);
+
+            // 3) Clusters
+            const clusters = L('keyword_clusters', []);
+            const clusterRows = clusters.map(c => ({
+                topic_title: c.topic_title,
+                keywords: (c.keywords || []).join(', '),
+                intent_type: c.intent_type || '',
+                difficulty: c.difficulty || ''
+            }));
+            renderTable('clustersBox', clusterRows, ['topic_title', 'keywords', 'intent_type', 'difficulty']);
+
+            // 4) Preferences
+            renderKV('prefsBox', L('user_preferences', {}));
+
+            // 5) Scored Topics
+            const scored = L('scored_and_tagged_topics', []);
+            renderTable('topicsBox', scored, ['topic_title', 'priority_tags', 'cos']);
+
+            // 6) Content Plan
+            const plan = L('content_plan', []);
+            $('planBox').innerHTML = plan.length
+                ? plan.map(p => `
+          <div class="border border-white/10 rounded-xl p-3">
+            <div class="font-semibold">${escapeHTML(p.topic_title || '')}</div>
+            <div class="text-xs text-slate-400">tags: ${escapeHTML(p.priority_tags || '')}</div>
+            <div class="text-xs">score: ${escapeHTML(String(p.cos ?? ''))}</div>
+          </div>
+        `).join('') : '<p class="text-slate-400">—</p>';
+
+            // 7) Briefs
+            const briefs = L('content_briefs', []);
+            $('briefsBox').innerHTML = briefs.length
+                ? `<div class="grid md:grid-cols-2 gap-3">${briefs.map(b => `
+            <div class="border border-white/10 rounded-xl p-3">
+              <div class="font-semibold">${escapeHTML(b.topic || '')}</div>
+              <div class="text-xs text-slate-400">primary: ${escapeHTML(b.primary_keyword || '')}</div>
+              <div class="text-xs">secondary: ${escapeHTML((b.secondary_keywords || []).join(', '))}</div>
+              <div class="text-xs">slug: ${escapeHTML(b.suggested_slug || '')}</div>
+              <div class="text-xs mt-1">meta: <b>${escapeHTML(b.meta_title || '')}</b><br>${escapeHTML(b.meta_description || '')}</div>
+            </div>
+          `).join('')}</div>`
+                : '<p class="text-slate-400">—</p>';
+
+            // 8) Current Brief
+            renderKV('currentBriefBox', L('current_content_brief', {}));
+
+            // 9) SERP
+            renderSERP('serpBox', L('serp_analysis', L('serp_data', {})));
+
+            // 10) Entities
+            const ents = L('entities_and_semantics', {});
+            $('entitiesBox').innerHTML = ents && Object.keys(ents).length
+                ? `
+          <div class="grid grid-cols-2 gap-3">
+            <div><div class="klabel mb-1">Entities</div>${arrayOrDash(ents.entities)}</div>
+            <div><div class="klabel mb-1">Semantic Keywords</div>${arrayOrDash(ents.semantic_keywords)}</div>
+            <div class="col-span-2"><div class="klabel mb-1">Topic Clusters</div>${arrayOrDash(ents.topic_clusters)}</div>
+            <div class="col-span-2"><div class="klabel mb-1">Content Gaps</div>${arrayOrDash(ents.content_gaps)}</div>
+          </div>
+        `
+                : '<p class="text-slate-400">—</p>';
+
+            // 11) Blueprint
+            $('blueprintBox').innerHTML = `<pre class="bg-black/40 rounded-lg p-2 mono text-xs">${escapeHTML(JSON.stringify(L('article_blueprint', {}), null, 2))}</pre>`;
+
+            // 12) Written Article
+            $('articleBox').textContent = L('written_article', '') || '—';
+
+            // 13) Verification
+            $('verifyBox').innerHTML = `<pre class="bg-black/40 rounded-lg p-2 mono text-xs">${escapeHTML(JSON.stringify(L('verification_results', {}), null, 2))}</pre>`;
+
+            // 14) Media Plan
+            renderMedia('mediaBox', L('media_plan', {}));
+
+            // 15) Final Article
+            $('finalBox').textContent = L('final_article', '') || '—';
+
+            // Completed Articles (download wired)
+            renderCompleted('completedBox', result.articles || [], result.session_id);
+
+            // Raw last_state
+            $('rawBox').textContent = JSON.stringify(result.last_state || {}, null, 2);
+        }
+
+        function arrayOrDash(arr) {
+            if (!arr || !arr.length) return '<p class="text-slate-400">—</p>';
+            return `<ul class="list-disc pl-5">${arr.map(x => `<li>${escapeHTML(String(x))}</li>`).join('')}</ul>`;
+        }
+
+        // -------- UI Events --------
+        $('startBtn').addEventListener('click', startWorkflow);
+        $('stopBtn').addEventListener('click', () => {
+            clearInterval(pollTimer);
+            $('stopBtn').disabled = true;
+            setStatus('stopped');
+            log('Polling stopped by user.');
+            $('startBtn').disabled = false;
+        });
+
+        // Drag & Drop
+        const drop = $('dropZone');
+        drop.addEventListener('click', () => $('fileInput').click());
+        drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('border-white/60'); });
+        drop.addEventListener('dragleave', () => drop.classList.remove('border-white/60'));
+        drop.addEventListener('drop', (e) => {
+            e.preventDefault();
+            drop.classList.remove('border-white/60');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                $('fileInput').files = e.dataTransfer.files;
+                showFileBadge();
+            }
+        });
+        $('fileInput').addEventListener('change', showFileBadge);
+
+        function showFileBadge() {
+            const f = $('fileInput').files?.[0];
+            const badge = $('fileBadge');
+            const pill = $('fileNamePill');
+            if (f) {
+                badge.classList.remove('hidden');
+                pill.textContent = `${f.name} — ${(f.size / 1024).toFixed(1)} KB`;
+            } else {
+                badge.classList.add('hidden');
+                pill.textContent = '';
+            }
+        }
+    </script>
+</body>
+
+</html>

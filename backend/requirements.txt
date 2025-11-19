@@ -1,0 +1,22 @@
+# --- Core Server ---
+flask==3.0.3
+flask-cors==4.0.1
+python-dotenv==1.0.1
+
+# --- LangChain & Workflow ---
+langchain-groq==0.2.1
+langchain-openai==0.2.3
+langchain-google-genai==2.0.4
+langgraph==0.2.40
+langchain-community==0.3.1
+
+# --- Data Handling ---
+unstructured[all-docs]==0.15.0
+openpyxl==3.1.5
+beautifulsoup4==4.12.3
+requests==2.32.3
+
+# --- External APIs & Tools ---
+google-api-python-client==2.154.0
+replicate==0.32.1
+serpapi==0.1.5
