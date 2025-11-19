@@ -1,0 +1,79 @@
+# ======================
+# PYTHON
+# ======================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pkl
+
+# Virtual environments
+myenv/
+**/myenv/
+backend/myenv/
+venv/
+.env
+__pycache__/
+
+venv/
+env/
+myenv/
+.venv/
+ENV/
+
+# Python build artifacts
+build/
+dist/
+*.egg-info/
+
+# Local environment variables
+.env
+*.env
+
+# SQLite / DB files
+*.db
+*.sqlite3
+
+
+# ======================
+# FRONTEND / WEB
+# ======================
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+.vite/
+.next/
+out/
+
+# Cache folders
+.cache/
+.tmp/
+temp/
+
+
+# ======================
+# SYSTEM / EDITOR FILES
+# ======================
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+
+# VS Code settings
+.vscode/
+*.code-workspace
+
+# Backup / temp files
+*.swp
+*.swo
+*.tmp
+*.bak
+*.old
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
